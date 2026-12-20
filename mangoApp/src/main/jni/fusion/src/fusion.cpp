@@ -121,8 +121,24 @@ int il2cpp_init_hook(char *domain_name)
         dotNetConfig.entryPointType = "BepInEx.Unity.IL2CPP.FusionCoreEntrypoint";
         dotNetConfig.entryPointMethod = "Start";
         dotNetConfig.IsMono = runtime_config.isIl2Cpp2Mono;
-        // set TMPDIR for MonoMod lib drops
-        setenv("TMPDIR", runtime_config.codeCacheDirectory.c_str(), 1);
+        // MonoMod generates a native helper in its cache and immediately
+        // dlopens it. Keep that cache under MangoCore's private /data storage:
+        // Android linker namespaces cannot load shared objects from external
+        // storage (BepInEx lives under /storage/emulated/0/Android/data).
+        fs::path writableCache = fs::path(runtime_config.codeCacheDirectory) / "monomod-cache";
+        std::error_code cacheError;
+        fs::create_directories(writableCache, cacheError);
+        if (cacheError) {
+            log_format(LogLevel::ERROR, TAG, "Could not create private MonoMod cache directory {}: {}",
+                       writableCache.string(), cacheError.message());
+        }
+        const std::string cachePath = writableCache.string();
+        setenv("HOME", cachePath.c_str(), 1);
+        setenv("XDG_CACHE_HOME", cachePath.c_str(), 1);
+        setenv("TMPDIR", cachePath.c_str(), 1);
+        setenv("TMP", cachePath.c_str(), 1);
+        setenv("TEMP", cachePath.c_str(), 1);
+        log_format(LogLevel::INFO, TAG, "Using private MonoMod cache/temp directory: {}", cachePath);
 
         // create AuxFolderPluginList
         auto aux = runtime_config.auxiliaryPluginFolders;
@@ -160,8 +176,16 @@ extern "C" [[maybe_unused]] bool fusion_bootstrap_from_libmain(JNIEnv *env)
 
     log(LogLevel::INFO, TAG, "FusionCore bootstrap starting...");
     jobject javaConfig = get_fusion_config(env);
+    if (!javaConfig) {
+        log(LogLevel::ERROR, TAG, "FusionConfig extra is missing from the game activity intent.");
+        return false;
+    }
     FusionConfig config = fusion_parse_config(env, javaConfig);
     env->DeleteLocalRef(javaConfig);
+    if (!config.initialized) {
+        log(LogLevel::ERROR, TAG, "FusionConfig could not be parsed; aborting native bootstrap.");
+        return false;
+    }
 
     log(LogLevel::INFO, TAG, "Executing Fusion bootstrap from libmain namespace...");
     if (!execute_fusion_config(config)) {

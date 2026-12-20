@@ -8,6 +8,7 @@ public final class FusionSettings {
     private static final String KEY_DOWNLOAD_UNSTRIPPED_LIBUNITY = "download_unstripped_libunity";
     private static final String KEY_USE_IL2CPP2MONO = "use_il2cpp2mono";
     private static final String KEY_ACTIVITY_OVERRIDE = "activity_override";
+    public static final String DEFAULT_SHOP_URL = "https://susnetwork.isroot.in/shop.json";
 
     private FusionSettings() {
     }
@@ -23,11 +24,11 @@ public final class FusionSettings {
         prefs(context).edit().putBoolean(targetPackage + ":" + KEY_USE_IL2CPP2MONO, enabled).apply();
     }
     public static boolean getUseUnstrippedLibUnityForGame(Context context, String targetPackage) {
-        return prefs(context).getBoolean(targetPackage + ":" + KEY_DOWNLOAD_UNSTRIPPED_LIBUNITY, true);
+        return true;
     }
 
     public static void setUseUnstrippedLibUnityForGame(Context context, String targetPackage, boolean enabled) {
-        prefs(context).edit().putBoolean(targetPackage + ":" + KEY_DOWNLOAD_UNSTRIPPED_LIBUNITY, enabled).apply();
+        prefs(context).edit().putBoolean(targetPackage + ":" + KEY_DOWNLOAD_UNSTRIPPED_LIBUNITY, true).apply();
     }
 
     public static String getActivityOverrideForGame(Context context, String targetPackage) {

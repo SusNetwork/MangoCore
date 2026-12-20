@@ -25,18 +25,26 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import dalvik.system.PathClassLoader;
+import org.susnetwork.mangocore.tools.CrashDetector;
 import org.susnetwork.mangocore.tools.NativeLibraryManager;
 import org.susnetwork.mangocore.R;
 import org.susnetwork.mangocore.tools.CustomContextWrapper;
 
 public final class GameRuntime {
     private static android.app.Application gameApplication;
+    private static Context fusionContext;
     private GameRuntime() {}
 
     public static android.app.Application getGameApplication() { return gameApplication; }
 
+    public static void resetForNewLaunch() {
+        gameApplication = null;
+        fusionContext = null;
+    }
+
     public static void initializeApplication(Context gameContext, Context fusionContext)
             throws ReflectiveOperationException {
+        GameRuntime.fusionContext = fusionContext;
         String className = gameContext.getApplicationInfo().className;
         if (gameApplication != null || className == null) return;
         android.app.Application application = (android.app.Application) gameContext.getClassLoader()
@@ -100,9 +108,10 @@ public final class GameRuntime {
         Field instrumentation = threadClass.getDeclaredField("mInstrumentation");
         instrumentation.setAccessible(true);
         Instrumentation original = (Instrumentation) instrumentation.get(thread);
-        if (!(original instanceof GameInstrumentation)) {
-            instrumentation.set(thread, new GameInstrumentation(original, gameContext));
+        while (original instanceof GameInstrumentation) {
+            original = ((GameInstrumentation) original).original;
         }
+        instrumentation.set(thread, new GameInstrumentation(original, gameContext));
         Log.i("GameRuntime", "Installed activity loading");
     }
 
@@ -175,7 +184,7 @@ public final class GameRuntime {
                 InstrumentationHooks.applyTargetOrientation(activity);
                 if (target.hasExtra(InstrumentationHooks.EXTRA_FUSION_CONFIG)) {
                     ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-                    Context loadingTheme = new ContextThemeWrapper(fusionBase, androidx.appcompat.R.style.Theme_AppCompat);
+                    Context loadingTheme = new ContextThemeWrapper(fusionBase, R.style.MangoTheme_Black);
                     decor.addView(LayoutInflater.from(loadingTheme).inflate(R.layout.loading_view, decor, false));
                 }
             } catch (Exception e) {
@@ -192,8 +201,12 @@ public final class GameRuntime {
             original.callActivityOnCreate(activity, state, persistentState);
         }
         @Override public void callActivityOnResume(Activity activity) {
-            if (gameActivities.contains(activity)) InstrumentationHooks.applyTargetOrientation(activity);
+            boolean isGameActivity = gameActivities.contains(activity);
+            if (isGameActivity) InstrumentationHooks.applyTargetOrientation(activity);
             original.callActivityOnResume(activity);
+            if (isGameActivity && fusionContext != null) {
+                CrashDetector.setGameStarted(fusionContext, true);
+            }
         }
         @Override public void callActivityOnNewIntent(Activity activity, Intent intent) {
             Intent target = InstrumentationHooks.resolveOriginalIntent(intent);

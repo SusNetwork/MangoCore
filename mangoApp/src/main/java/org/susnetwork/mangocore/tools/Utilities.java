@@ -66,7 +66,13 @@ public class Utilities {
                     basePadding + insetRight,
                     basePadding + insetBottom
             );
-            return insets;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                return new WindowInsets.Builder(insets)
+                        .setInsets(WindowInsets.Type.systemBars(), android.graphics.Insets.NONE)
+                        .build();
+            }
+            return insets.consumeSystemWindowInsets();
         });
         root.requestApplyInsets();
     }
@@ -219,6 +225,30 @@ public class Utilities {
         }
 
         return file.delete();
+    }
+
+    public static void resetAssembliesForRecovery(File bepInExDir, File runtimeDir,
+                                                  File codeCacheScoped, boolean useIl2Cpp2Mono) {
+        File[] targets = {
+                new File(bepInExDir, "core"),
+                new File(bepInExDir, "interop"),
+                new File(bepInExDir, "dummy"),
+                new File(bepInExDir, "cache"),
+                new File(bepInExDir, "unity-libs"),
+                new File(bepInExDir, "assembly-hash.txt"),
+                new File(runtimeDir, useIl2Cpp2Mono ? "mono" : "dotnet"),
+                new File(codeCacheScoped, "monomod-cache")
+        };
+
+        for (File target : targets) {
+            try {
+                if (target.exists() && !deleteRecursive(target)) {
+                    Log.w(TAG, "Could not fully delete " + target.getAbsolutePath());
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "Could not delete " + target.getAbsolutePath(), t);
+            }
+        }
     }
 
     public static void extractZipFromInputStream(InputStream inputStream, File OutPutFolder) {

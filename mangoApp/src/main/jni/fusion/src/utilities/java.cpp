@@ -2,6 +2,8 @@
 #include <utilities/java.h>
 #include <logger.h>
 #include <jni.h>
+#include <algorithm>
+#include <string>
 
 static JavaVM* g_vm = nullptr;
 jclass jniBridge = nullptr;
@@ -48,12 +50,20 @@ jclass find_class_in_app_classloader(JNIEnv *env, const char *className) {
         env->DeleteLocalRef(classLoaderClass);
     }
 
-    jstring classNameUtf = env->NewStringUTF(className);
+    // ClassLoader.loadClass expects a binary name (dots), whereas JNI class
+    // names and our call sites conventionally use slash-separated names.
+    std::string binaryName(className);
+    std::replace(binaryName.begin(), binaryName.end(), '/', '.');
+    jstring classNameUtf = env->NewStringUTF(binaryName.c_str());
     jclass clazz = (jclass) env->CallObjectMethod(appClassLoader, loadClassMethod, classNameUtf);
+    env->DeleteLocalRef(classNameUtf);
 
+    if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+    }
     if (!clazz) {
         log(LogLevel::ERROR, TAG, "Failed to find class via explicit ClassLoader!");
-        env->ExceptionClear();
         return nullptr;
     }
 
@@ -91,6 +101,23 @@ jobject get_fusion_config(JNIEnv *env) {
         return nullptr;
     }
 
+    // GameRuntime assigns the game's class loader to activity intents so game
+    // parcelables can be restored. FusionConfig belongs to MangoCore, so reset
+    // the extras loader before Android unparcels that value.
+    if (appClassLoader) {
+        jmethodID setExtrasClassLoader = env->GetMethodID(
+                intentClass, "setExtrasClassLoader", "(Ljava/lang/ClassLoader;)V");
+        if (setExtrasClassLoader) {
+            env->CallVoidMethod(intent, setExtrasClassLoader, appClassLoader);
+            if (env->ExceptionCheck()) {
+                env->ExceptionDescribe();
+                env->ExceptionClear();
+            }
+        } else {
+            env->ExceptionClear();
+        }
+    }
+
     jmethodID getExtraMethod = env->GetMethodID(intentClass, "getParcelableExtra", "(Ljava/lang/String;)Landroid/os/Parcelable;");
     if (!getExtraMethod) {
         log(LogLevel::ERROR, TAG, "Failed to find getExtra method!");
@@ -120,11 +147,11 @@ extern "C" void init_java(JavaVM *vm) {
     JNIEnv *env = getJNIEnv();
 
     {
-        jclass jniBridgeClass = find_class_in_app_classloader(env, "dev/allofus/fusioncore/tools/JniBridge");
+        jclass jniBridgeClass = find_class_in_app_classloader(env, "org/susnetwork/mangocore/tools/JniBridge");
         if (!jniBridgeClass)
         {
             log(LogLevel::ERROR, TAG, "Failed to find JniBridge class!");
-            env->ExceptionClear();
+            g_vm = nullptr;
             return;
         }
 
@@ -140,6 +167,7 @@ extern "C" void init_java(JavaVM *vm) {
     if (!setLoadingStateID || !setLoadingTextID)
     {
         log(LogLevel::ERROR, TAG, "Failed to map JniBridge static methods!");
+        g_vm = nullptr;
         return;
     }
 

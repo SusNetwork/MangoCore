@@ -147,8 +147,9 @@ FusionConfig fusion_parse_config(JNIEnv *env, jobject jFusionConfig)
 {
     FusionConfig config{};
 
-    jclass configClass = find_class_in_app_classloader(env,
-                                                       "dev/allofus/fusioncore/tools/FusionConfig");
+    // The Parcelable may be loaded through a custom class loader. Inspect its
+    // actual runtime class instead of resolving it again by a package name.
+    jclass configClass = env->GetObjectClass(jFusionConfig);
     if (!configClass)
     {
         log(LogLevel::ERROR, TAG, "Failed to find FusionConfig class!");
@@ -171,6 +172,7 @@ FusionConfig fusion_parse_config(JNIEnv *env, jobject jFusionConfig)
                                                            "auxiliaryPluginFolders");
     config.il2cppApiMap = get_string_map_field(env, jFusionConfig, "il2cppApiMap");
     config.initialized = true;
+    env->DeleteLocalRef(configClass);
 
     return config;
 }

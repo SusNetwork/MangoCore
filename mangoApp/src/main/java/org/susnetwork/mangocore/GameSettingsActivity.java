@@ -19,10 +19,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
-import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.content.pm.PackageInfoCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.materialswitch.MaterialSwitch;
+
+import org.susnetwork.mangocore.tools.ThemeUtils;
 
 import java.util.ArrayList;
 import java.util.Enumeration;
@@ -42,12 +44,13 @@ public class GameSettingsActivity extends AppCompatActivity {
     private TextView tvVersionInfo;
 
     private AutoCompleteTextView actvOverrideActivity;
-    private SwitchCompat switchLibUnity;
-    private SwitchCompat switchIl2Cpp2Mono;
+    private MaterialSwitch switchLibUnity;
+    private MaterialSwitch switchIl2Cpp2Mono;
     private String targetPackageName;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ThemeUtils.applyTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_game_settings);
 
@@ -63,7 +66,8 @@ public class GameSettingsActivity extends AppCompatActivity {
         }
 
         resolveAndDisplayPackageInfo(targetPackageName);
-        switchLibUnity.setChecked(FusionSettings.getUseUnstrippedLibUnityForGame(this, targetPackageName));
+        switchLibUnity.setChecked(true);
+        switchLibUnity.setEnabled(false);
         switchIl2Cpp2Mono.setChecked(FusionSettings.getUseIl2Cpp2Mono(this, targetPackageName));
         actvOverrideActivity.setText(FusionSettings.getActivityOverrideForGame(this, targetPackageName), false);
         setupListeners();
@@ -132,8 +136,6 @@ public class GameSettingsActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
-        switchLibUnity.setOnCheckedChangeListener((buttonView, isChecked) ->
-                FusionSettings.setUseUnstrippedLibUnityForGame(this, targetPackageName, isChecked));
         switchIl2Cpp2Mono.setOnCheckedChangeListener((buttonView, isChecked) ->
                 FusionSettings.setUseIl2Cpp2Mono(this, targetPackageName, isChecked));
     }

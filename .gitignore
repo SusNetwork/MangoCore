@@ -8,6 +8,7 @@
 **/build/
 local.properties
 base64.txt
+build/
 
 # Android Studio and OS-generated files
 *.iml
@@ -28,3 +29,4 @@ hs_err_pid*
 /Run
 /Task
 /\[CXX1300\]
+keystore.properties

@@ -36,7 +36,7 @@
     <meta-data android:name="com.google.android.gms.version" android:value="12451000" />
     <activity
         android:name="org.susnetwork.mangocore.SelectorActivity"
-        android:theme="@style/Theme.Material3.Dark.NoActionBar" android:exported="true"
+        android:theme="@style/MangoTheme.Black" android:exported="true"
         android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
         >
       <intent-filter>
@@ -45,18 +45,36 @@
       </intent-filter>
     </activity>
     <activity
-        android:name="org.susnetwork.mangocore.BootstrapActivity"
-        android:theme="@style/Theme.Material3.Dark.NoActionBar"
-        android:screenOrientation="locked"
+        android:name="org.susnetwork.mangocore.SettingsActivity"
+        android:theme="@style/MangoTheme.Black"
         android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
-        android:launchMode="singleTask"
         android:exported="false" />
     <activity
         android:name="org.susnetwork.mangocore.GameSettingsActivity"
-        android:theme="@style/Theme.Material3.Dark.NoActionBar"
+        android:theme="@style/MangoTheme.Black"
         android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
         android:exported="false" />
-    <!-- StubActivity for dynamic loading of unregistered activities -->
+    <activity
+        android:name="org.susnetwork.mangocore.ShopActivity"
+        android:theme="@style/MangoTheme.Black"
+        android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+        android:exported="false" />
+    <activity
+        android:name="org.susnetwork.mangocore.ModDetailActivity"
+        android:theme="@style/MangoTheme.Black"
+        android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+        android:exported="false" />
+    <activity
+        android:name="org.susnetwork.mangocore.LogFilesActivity"
+        android:theme="@style/MangoTheme.Black"
+        android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+        android:exported="false" />
+    <activity
+        android:name="org.susnetwork.mangocore.PersonalisationActivity"
+        android:theme="@style/MangoTheme.Black"
+        android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
+        android:exported="false" />
+        <!-- StubActivity for dynamic loading of unregistered activities -->
     <activity
         android:name="org.susnetwork.mangocore.SecondaryStubActivity"
         android:theme="@style/UnityThemeSelector"

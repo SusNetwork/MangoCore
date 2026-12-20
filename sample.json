@@ -1,0 +1,22 @@
+{
+  "mods": [
+    {
+      "name": "Town Of Us: Mira",
+      "version": "1.0.0",
+      "image": "https://example.com/images/mod1.png",
+      "dll": "https://example.com/downloads/mod1.dll",
+      "GitRepositoryLink": "https://github.com/example/town-of-us-mira",
+      "License": "MIT License",
+      "LicenseLink": "https://opensource.org/license/mit/"
+    },
+    {
+      "name": "AmongUsRevamped",
+      "version": "1.0.0",
+      "image": "none",
+      "dll": "https://example.com/downloads/mod2.dll",
+      "GitRepositoryLink": "https://github.com/example/among-us-revamped",
+      "License": "GNU General Public License v3.0",
+      "LicenseLink": "https://www.gnu.org/licenses/gpl-3.0.html"
+    }
+  ]
+}

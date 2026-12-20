@@ -11,7 +11,7 @@ import android.system.Os;
 import dalvik.system.BaseDexClassLoader;
 import java.util.ArrayList;
 
-import org.susnetwork.mangocore.BootstrapActivity;
+import org.susnetwork.mangocore.SelectorActivity;
 
 public class NativeLibraryManager {
     private static volatile FusionConfig runtimeConfig;
@@ -24,17 +24,17 @@ public class NativeLibraryManager {
 
     public static void addFusionLibrary(String fusionLibName)
     {
-        FusionLibraries.add(fusionLibName);
+        if (!FusionLibraries.contains(fusionLibName)) FusionLibraries.add(fusionLibName);
     }
 
     public static void addCacheLibrary(String dataLibName)
     {
-        CacheLibraries.add(dataLibName);
+        if (!CacheLibraries.contains(dataLibName)) CacheLibraries.add(dataLibName);
     }
 
     public static void addDotnetLibrary(String dataLibName)
     {
-        DotnetLibraries.add(dataLibName);
+        if (!DotnetLibraries.contains(dataLibName)) DotnetLibraries.add(dataLibName);
     }
 
     // this redirects library loading to the libraries we want the game to use
@@ -67,7 +67,7 @@ public class NativeLibraryManager {
 
             Field pathListField = BaseDexClassLoader.class.getDeclaredField("pathList");
             pathListField.setAccessible(true);
-            Object pathList = pathListField.get(BootstrapActivity.class.getClassLoader());
+            Object pathList = pathListField.get(SelectorActivity.class.getClassLoader());
             Method addNativePath = pathList.getClass().getDeclaredMethod("addNativePath", Collection.class);
             addNativePath.setAccessible(true);
             prependNativePath(pathList, addNativePath, config.gameLibraryDirectory);

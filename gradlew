@@ -208,6 +208,17 @@ DEFAULT_JVM_OPTS='"-Xmx64m" "-Xms64m"'
 #   * For example: A user cannot expect ${Hostname} to be expanded, as it is an environment variable and will be
 #     treated as '${Hostname}' itself on the command line.
 
+# Use the system aapt2 when it exists (for example on ARM hosts under
+# emulation). Otherwise the Android Gradle plugin uses its bundled aapt2.
+case " $* " in
+    *android.aapt2FromMavenOverride*) ;;
+    *)
+        if [ -x /usr/bin/aapt2 ]; then
+            set -- "-Pandroid.aapt2FromMavenOverride=/usr/bin/aapt2" "$@"
+        fi
+        ;;
+esac
+
 set -- \
         "-Dorg.gradle.appname=$APP_BASE_NAME" \
         -jar "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" \

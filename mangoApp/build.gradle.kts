@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.protobuf")
@@ -11,7 +13,23 @@ dependencies {
     implementation("androidx.coordinatorlayout:coordinatorlayout:1.3.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("com.google.protobuf:protobuf-javalite:4.36.1")
+    implementation("io.github.awxkee:avif-coder:2.2.0")
 }
+
+// Signing credentials: local.properties points at the keystore properties file,
+// environment variables (used by CI) still take precedence.
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.isFile) localPropertiesFile.inputStream().use { load(it) }
+}
+val keystorePropertiesFile = rootProject.file(
+    localProperties.getProperty("keystore.properties.path") ?: "keystore.properties"
+)
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.isFile) keystorePropertiesFile.inputStream().use { load(it) }
+}
+fun signingValue(property: String, environment: String): String? =
+    System.getenv(environment) ?: keystoreProperties.getProperty(property)?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "org.susnetwork.mangocore"
@@ -49,10 +67,10 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "keystore.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("KEY_ALIAS")
-            keyPassword = System.getenv("KEY_PASSWORD")
+            storeFile = rootProject.file(signingValue("storeFile", "KEYSTORE_PATH") ?: "keystore.jks")
+            storePassword = signingValue("storePassword", "KEYSTORE_PASSWORD")
+            keyAlias = signingValue("keyAlias", "KEY_ALIAS")
+            keyPassword = signingValue("keyPassword", "KEY_PASSWORD")
         }
     }
 

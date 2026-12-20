@@ -3,10 +3,10 @@ package org.susnetwork.mangocore.tools;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.os.Environment;
 import android.util.Log;
 
 import androidx.annotation.RequiresApi;
@@ -21,6 +21,10 @@ import java.util.List;
 
 public class CrashDetector {
     public static final String TAG = "CrashDetector";
+    private static final String PREFS = "crash_recovery";
+    private static final String KEY_LAST_HANDLED = "last_handled_crash_timestamp";
+    private static final String KEY_PENDING = "pending_assembly_reset_timestamp";
+    private static final String KEY_GAME_STARTED = "game_started";
 
     public static void init(Context context) {
         setupUncaughtExceptionHandler(context);
@@ -37,12 +41,13 @@ public class CrashDetector {
             List<ApplicationExitInfo> exitInfos = activityManager.getHistoricalProcessExitReasons(context.getPackageName(), 0, 1);
 
             for (var exitInfo : exitInfos) {
-                if (exitInfo.getReason() != ApplicationExitInfo.REASON_CRASH &&
-                        exitInfo.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE &&
-                        exitInfo.getReason() != ApplicationExitInfo.REASON_ANR
-                ) {
+                if (!isCrashReason(exitInfo.getReason())) {
                     Log.i(TAG, "skipping exit info with reason " + exitInfo.getReason());
                     continue;
+                }
+
+                if (!wasGameStarted(context)) {
+                    scheduleAssemblyReset(context, exitInfo.getTimestamp());
                 }
 
                 var outputFile = new File(fusionFolder, "exit_info_" + System.currentTimeMillis() + ".txt");
@@ -50,6 +55,91 @@ public class CrashDetector {
                 Log.i(TAG, "wrote exit info log to " + outputFile.getAbsolutePath());
             }
         }
+    }
+
+    public static void checkForPreviousCrash(Context context) {
+        if (wasGameStarted(context)) return;
+        var exitInfo = lastCrashExitInfo(context);
+        if (exitInfo != null) scheduleAssemblyReset(context, exitInfo.getTimestamp());
+    }
+
+    public static boolean hasPendingAssemblyReset(Context context) {
+        try {
+            return prefs(context).getLong(KEY_PENDING, -1L) != -1L;
+        } catch (Exception e) {
+            Log.w(TAG, "Could not read pending assembly reset", e);
+            return false;
+        }
+    }
+
+    public static void clearPendingAssemblyReset(Context context) {
+        try {
+            SharedPreferences sp = prefs(context);
+            long pending = sp.getLong(KEY_PENDING, -1L);
+            if (pending == -1L) return;
+            sp.edit()
+                    .putLong(KEY_LAST_HANDLED, pending)
+                    .remove(KEY_PENDING)
+                    .apply();
+        } catch (Exception e) {
+            Log.w(TAG, "Could not clear pending assembly reset", e);
+        }
+    }
+
+    public static void setGameStarted(Context context, boolean started) {
+        try {
+            prefs(context).edit().putBoolean(KEY_GAME_STARTED, started).apply();
+        } catch (Exception e) {
+            Log.w(TAG, "Could not update game started marker", e);
+        }
+    }
+
+    private static boolean wasGameStarted(Context context) {
+        try {
+            return prefs(context).getBoolean(KEY_GAME_STARTED, false);
+        } catch (Exception e) {
+            Log.w(TAG, "Could not read game started marker", e);
+            return false;
+        }
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static ApplicationExitInfo lastCrashExitInfo(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null;
+        try {
+            ActivityManager activityManager = context.getSystemService(ActivityManager.class);
+            if (activityManager == null) return null;
+            List<ApplicationExitInfo> exitInfos = activityManager.getHistoricalProcessExitReasons(
+                    context.getPackageName(), 0, 1);
+            if (exitInfos == null) return null;
+            for (var exitInfo : exitInfos) {
+                if (isCrashReason(exitInfo.getReason())) return exitInfo;
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Could not read exit info", e);
+        }
+        return null;
+    }
+
+    private static void scheduleAssemblyReset(Context context, long timestamp) {
+        try {
+            SharedPreferences sp = prefs(context);
+            if (sp.getLong(KEY_LAST_HANDLED, -1L) == timestamp) return;
+            if (sp.getLong(KEY_PENDING, -1L) == timestamp) return;
+            sp.edit().putLong(KEY_PENDING, timestamp).apply();
+            Log.i(TAG, "Scheduled old assembly/interop cleanup after crash");
+        } catch (Exception e) {
+            Log.w(TAG, "Could not schedule assembly reset", e);
+        }
+    }
+
+    private static boolean isCrashReason(int reason) {
+        return reason == ApplicationExitInfo.REASON_CRASH
+                || reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                || reason == ApplicationExitInfo.REASON_ANR;
     }
 
     private static void setupUncaughtExceptionHandler(Context context) {
@@ -118,7 +208,6 @@ public class CrashDetector {
             writer.write("=".repeat(50) + "\n");
             writer.write(exitInfo.toString() + "\n");
 
-            // ApplicationExitInfo does NOT provide trace streams for REASON_CRASH (Java exceptions)
             if (exitInfo.getReason() == ApplicationExitInfo.REASON_CRASH) {
                 writer.write("Note: Java runtime crashes do not populate ApplicationExitInfo trace streams.\n");
                 writer.write("Description: " + exitInfo.getDescription() + "\n");
